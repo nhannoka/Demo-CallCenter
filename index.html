@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AIコールセンター — システムデモ</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50:  '#f0f9ff',
+              400: '#38bdf8',
+              500: '#0ea5e9',
+              600: '#0284c7',
+              900: '#0c4a6e',
+            }
+          },
+          keyframes: {
+            'pulse-ring': {
+              '0%, 100%': { transform: 'scale(1)', opacity: '1' },
+              '50%':        { transform: 'scale(1.15)', opacity: '0.6' },
+            },
+            'fade-in': {
+              from: { opacity: '0', transform: 'translateY(8px)' },
+              to:   { opacity: '1', transform: 'translateY(0)' },
+            },
+            'slide-right': {
+              from: { opacity: '0', transform: 'translateX(-16px)' },
+              to:   { opacity: '1', transform: 'translateX(0)' },
+            },
+            'data-flow': {
+              '0%':   { strokeDashoffset: '200' },
+              '100%': { strokeDashoffset: '0' },
+            },
+            'typing': {
+              '0%, 60%, 100%': { transform: 'translateY(0)' },
+              '30%':           { transform: 'translateY(-6px)' },
+            },
+          },
+          animation: {
+            'pulse-ring': 'pulse-ring 1.8s ease-in-out infinite',
+            'fade-in':    'fade-in 0.4s ease both',
+            'slide-right':'slide-right 0.35s ease both',
+            'typing':     'typing 1s ease-in-out infinite',
+          },
+        }
+      }
+    }
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+
+  <style>
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #1e293b; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+
+    /* Dot-wave typing indicator */
+    .typing-dot { animation: typing 1s ease-in-out infinite; display: inline-block; }
+    .typing-dot:nth-child(2) { animation-delay: 0.15s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.30s; }
+
+    /* Architecture arrow */
+    .arch-arrow {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .arch-arrow::after {
+      content: '';
+      position: absolute;
+      right: -18px;
+      top: 50%;
+      transform: translateY(-50%);
+      border-left: 12px solid #0ea5e9;
+      border-top: 7px solid transparent;
+      border-bottom: 7px solid transparent;
+      z-index: 10;
+    }
+
+    /* Glowing status badge */
+    .status-glow { box-shadow: 0 0 8px 2px rgba(14,165,233,0.55); }
+
+    /* Animated progress bar fill */
+    @keyframes fill-bar {
+      from { width: 0%; }
+      to   { width: var(--bar-target); }
+    }
+    .bar-animate { animation: fill-bar 1.2s cubic-bezier(.4,0,.2,1) forwards; }
+
+    /* Card hover lift */
+    .card-hover { transition: transform 0.2s, box-shadow 0.2s; }
+    .card-hover:hover { transform: translateY(-3px); box-shadow: 0 8px 32px rgba(14,165,233,0.18); }
+
+    /* Flow line pulse */
+    @keyframes flow-pulse {
+      0%, 100% { opacity: 0.3; }
+      50%       { opacity: 1; }
+    }
+    .flow-line { animation: flow-pulse 2s ease-in-out infinite; }
+    .flow-line:nth-child(2) { animation-delay: 0.4s; }
+    .flow-line:nth-child(3) { animation-delay: 0.8s; }
+
+    /* Audio waveform bars */
+    @keyframes wave {
+      0%, 100% { transform: scaleY(0.4); }
+      50%       { transform: scaleY(1.0); }
+    }
+  </style>
+</head>
+
+<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen">
+
+  <!-- ── TOPBAR ──────────────────────────────────────────────────── -->
+  <header class="sticky top-0 z-50 bg-slate-900/90 backdrop-blur border-b border-slate-800 px-6 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-lg bg-brand-500 flex items-center justify-center">
+        <i data-lucide="phone-call" class="w-4 h-4 text-white"></i>
+      </div>
+      <span class="font-bold text-lg tracking-tight">AI Call Center</span>
+      <span class="text-xs px-2 py-0.5 rounded-full bg-brand-500/20 text-brand-400 font-medium">Demo</span>
+    </div>
+    <nav class="hidden md:flex items-center gap-6 text-sm text-slate-400">
+      <a href="#dashboard" class="hover:text-white transition">ダッシュボード</a>
+      <a href="#simulator"  class="hover:text-white transition">シミュレーター</a>
+      <a href="#architecture" class="hover:text-white transition">アーキテクチャ</a>
+      <a href="#admin"      class="hover:text-white transition">管理</a>
+    </nav>
+    <div class="flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+      <span class="text-xs text-emerald-400 font-medium">システム稼働中</span>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 md:px-6 py-10 space-y-16">
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- 1. DASHBOARD OVERVIEW                                      -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <section id="dashboard">
+      <div class="flex items-center gap-2 mb-6">
+        <i data-lucide="layout-dashboard" class="w-5 h-5 text-brand-400"></i>
+        <h2 class="text-xl font-bold">ダッシュボード概要</h2>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+
+        <div class="card-hover bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-slate-400 text-sm">総通話数</span>
+            <span class="w-9 h-9 rounded-xl bg-brand-500/15 flex items-center justify-center">
+              <i data-lucide="phone" class="w-4 h-4 text-brand-400"></i>
+            </span>
+          </div>
+          <div class="text-3xl font-bold" id="kpi-calls">0</div>
+          <div class="text-xs text-emerald-400 mt-1">▲ 先週比 +12%</div>
+        </div>
+
+        <div class="card-hover bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-slate-400 text-sm">AI応答率</span>
+            <span class="w-9 h-9 rounded-xl bg-violet-500/15 flex items-center justify-center">
+              <i data-lucide="cpu" class="w-4 h-4 text-violet-400"></i>
+            </span>
+          </div>
+          <div class="text-3xl font-bold" id="kpi-ai">0<span class="text-lg font-medium text-slate-400">%</span></div>
+          <div class="mt-2 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+            <div class="h-full bg-violet-500 bar-animate rounded-full" style="--bar-target:94%"></div>
+          </div>
+        </div>
+
+        <div class="card-hover bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-slate-400 text-sm">S3使用容量</span>
+            <span class="w-9 h-9 rounded-xl bg-amber-500/15 flex items-center justify-center">
+              <i data-lucide="database" class="w-4 h-4 text-amber-400"></i>
+            </span>
+          </div>
+          <div class="text-3xl font-bold" id="kpi-s3">0<span class="text-lg font-medium text-slate-400"> GB</span></div>
+          <div class="mt-2 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+            <div class="h-full bg-amber-500 bar-animate rounded-full" style="--bar-target:62%"></div>
+          </div>
+        </div>
+
+        <div class="card-hover bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-slate-400 text-sm">平均通話時間</span>
+            <span class="w-9 h-9 rounded-xl bg-emerald-500/15 flex items-center justify-center">
+              <i data-lucide="timer" class="w-4 h-4 text-emerald-400"></i>
+            </span>
+          </div>
+          <div class="text-3xl font-bold" id="kpi-avg">0<span class="text-lg font-medium text-slate-400"> 分</span></div>
+          <div class="text-xs text-emerald-400 mt-1">▼ 先月比 -0.8分</div>
+        </div>
+      </div>
+
+      <!-- Mini Chart (sparkline bars) -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <div class="flex items-center justify-between mb-4">
+          <span class="text-sm font-semibold text-slate-300">直近7日間の通話数</span>
+          <span class="text-xs text-slate-500">2026年4月</span>
+        </div>
+        <div class="flex items-end gap-2 h-24" id="spark-chart"></div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- 2. LIVE CALL SIMULATOR                                     -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <section id="simulator">
+      <div class="flex items-center gap-2 mb-6">
+        <i data-lucide="radio" class="w-5 h-5 text-brand-400"></i>
+        <h2 class="text-xl font-bold">ライブ通話シミュレーター</h2>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <!-- Phone Frame -->
+        <div class="flex flex-col items-center">
+          <div class="relative w-72 bg-slate-900 border-2 border-slate-700 rounded-[2.5rem] shadow-2xl overflow-hidden" style="min-height:520px">
+            <!-- Notch -->
+            <div class="mx-auto mt-3 w-24 h-5 bg-slate-800 rounded-full"></div>
+
+            <!-- Screen -->
+            <div class="p-5 flex flex-col items-center">
+              <!-- Avatar -->
+              <div id="phone-avatar-container" class="relative mt-4 mb-4">
+                <div id="pulse-ring" class="hidden absolute inset-0 rounded-full bg-brand-500/30 animate-pulse-ring scale-125"></div>
+                <div class="w-20 h-20 rounded-full bg-gradient-to-br from-brand-500 to-violet-600 flex items-center justify-center text-3xl font-bold shadow-lg">
+                  AI
+                </div>
+              </div>
+
+              <!-- Caller info -->
+              <div class="text-center mb-3">
+                <div class="font-semibold text-base">AI サポートセンター</div>
+                <div class="text-xs text-slate-400">緊急・水道・電気トラブル対応</div>
+              </div>
+
+              <!-- Status badge -->
+              <div id="call-status" class="px-3 py-1 rounded-full bg-slate-800 text-slate-400 text-xs font-medium mb-5 transition-all duration-300">
+                待機中
+              </div>
+
+              <!-- Timer -->
+              <div id="call-timer" class="text-2xl font-mono text-slate-500 mb-6">00:00</div>
+
+              <!-- Controls -->
+              <div class="flex gap-6 mb-6">
+                <button id="btn-mute" onclick="toggleMute()" class="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center hover:bg-slate-700 transition" title="ミュート">
+                  <i data-lucide="mic-off" class="w-5 h-5 text-slate-400"></i>
+                </button>
+                <button id="btn-start" onclick="startInterview()"
+                  class="w-16 h-16 rounded-full bg-brand-500 hover:bg-brand-600 flex items-center justify-center shadow-lg transition-all active:scale-95">
+                  <i data-lucide="phone-call" class="w-6 h-6 text-white"></i>
+                </button>
+                <button class="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center hover:bg-slate-700 transition" title="スピーカー">
+                  <i data-lucide="volume-2" class="w-5 h-5 text-slate-400"></i>
+                </button>
+              </div>
+
+              <!-- Start label -->
+              <div id="btn-label" class="text-xs text-slate-500 font-medium">押して通話を開始</div>
+
+              <!-- Audio waveform indicator -->
+              <div id="audio-wave" class="hidden mt-4 flex items-end gap-0.5 h-6 justify-center">
+                <span class="w-1 rounded-sm bg-brand-400" style="animation:wave 0.8s ease-in-out infinite;height:6px"></span>
+                <span class="w-1 rounded-sm bg-brand-400" style="animation:wave 0.8s ease-in-out 0.1s infinite;height:14px"></span>
+                <span class="w-1 rounded-sm bg-brand-400" style="animation:wave 0.8s ease-in-out 0.2s infinite;height:10px"></span>
+                <span class="w-1 rounded-sm bg-brand-400" style="animation:wave 0.8s ease-in-out 0.3s infinite;height:18px"></span>
+                <span class="w-1 rounded-sm bg-brand-400" style="animation:wave 0.8s ease-in-out 0.15s infinite;height:8px"></span>
+                <span class="w-1 rounded-sm bg-brand-400" style="animation:wave 0.8s ease-in-out 0.25s infinite;height:14px"></span>
+                <span class="w-1 rounded-sm bg-brand-400" style="animation:wave 0.8s ease-in-out 0.05s infinite;height:6px"></span>
+              </div>
+            </div>
+
+            <!-- Phone bottom bar -->
+            <div class="absolute bottom-2 left-1/2 -translate-x-1/2 w-24 h-1 bg-slate-700 rounded-full"></div>
+          </div>
+
+          <!-- Stage pipeline -->
+          <div class="mt-6 flex flex-wrap gap-1 items-center text-xs text-slate-500" id="stage-pipeline">
+            <span id="stage-twilio"     class="px-2 py-1 rounded bg-slate-800">Twilio</span>
+            <i data-lucide="chevron-right" class="w-3 h-3"></i>
+            <span id="stage-openai"     class="px-2 py-1 rounded bg-slate-800">OpenAI</span>
+            <i data-lucide="chevron-right" class="w-3 h-3"></i>
+            <span id="stage-elevenlabs" class="px-2 py-1 rounded bg-slate-800">ElevenLabs</span>
+            <i data-lucide="chevron-right" class="w-3 h-3"></i>
+            <span id="stage-s3"         class="px-2 py-1 rounded bg-slate-800">S3</span>
+            <i data-lucide="chevron-right" class="w-3 h-3"></i>
+            <span id="stage-human"      class="px-2 py-1 rounded bg-slate-800">担当者</span>
+          </div>
+        </div>
+
+        <!-- Chat Transcript -->
+        <div class="flex flex-col bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden" style="min-height:520px">
+          <div class="p-4 border-b border-slate-800 flex items-center gap-2">
+            <i data-lucide="message-square-text" class="w-4 h-4 text-brand-400"></i>
+            <span class="text-sm font-semibold">通話トランスクリプト</span>
+            <span class="ml-auto text-xs text-slate-500" id="transcript-status">未開始</span>
+          </div>
+          <div class="flex-1 overflow-y-auto p-4 space-y-4" id="transcript-log" style="max-height:380px">
+            <div class="text-center text-slate-600 text-sm py-10">
+              <i data-lucide="phone-incoming" class="w-8 h-8 mx-auto mb-2 opacity-30"></i>
+              通話シミュレーションを開始してください<br/>
+              <span class="text-xs text-slate-700 mt-1 block">水道・電気漏電緊急シナリオ</span>
+            </div>
+          </div>
+          <!-- Typing indicator -->
+          <div id="typing-indicator" class="hidden px-4 pb-3 flex items-center gap-2 text-xs text-slate-500">
+            <div class="flex gap-1">
+              <span class="typing-dot w-1.5 h-1.5 rounded-full bg-brand-400 inline-block"></span>
+              <span class="typing-dot w-1.5 h-1.5 rounded-full bg-brand-400 inline-block"></span>
+              <span class="typing-dot w-1.5 h-1.5 rounded-full bg-brand-400 inline-block"></span>
+            </div>
+            AI分析中...
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- 3. INFRASTRUCTURE VISUALIZATION                           -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <section id="architecture">
+      <div class="flex items-center gap-2 mb-6">
+        <i data-lucide="network" class="w-5 h-5 text-brand-400"></i>
+        <h2 class="text-xl font-bold">インフラアーキテクチャ</h2>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 overflow-x-auto">
+        <!-- Layer labels -->
+        <div class="flex justify-around text-xs text-slate-500 mb-4 min-w-[680px]">
+          <span>PSTN / Web</span>
+          <span>ゲートウェイ</span>
+          <span>マイクロサービス</span>
+          <span>AIレイヤー</span>
+          <span>ストレージ</span>
+        </div>
+
+        <!-- Main flow -->
+        <div class="relative flex items-start justify-around gap-2 min-w-[680px]">
+
+          <!-- Caller -->
+          <div class="flex flex-col items-center gap-2 w-28">
+            <div class="arch-node w-28 text-center bg-slate-800 border border-slate-600 rounded-xl p-3">
+              <i data-lucide="user" class="w-6 h-6 mx-auto mb-1 text-slate-300"></i>
+              <div class="text-xs font-semibold text-slate-200">候補者</div>
+              <div class="text-[10px] text-slate-500">電話 / Web</div>
+            </div>
+            <div class="w-0.5 h-6 bg-brand-500/50 flow-line"></div>
+            <div class="text-[10px] text-slate-600">通話開始</div>
+          </div>
+
+          <!-- Arrow line -->
+          <div class="flex flex-col items-center pt-6">
+            <div class="h-0.5 w-10 bg-brand-500/50 flow-line"></div>
+          </div>
+
+          <!-- Twilio -->
+          <div class="flex flex-col items-center gap-2 w-28">
+            <div class="arch-node w-28 text-center bg-red-950/60 border border-red-800/60 rounded-xl p-3">
+              <i data-lucide="phone-incoming" class="w-6 h-6 mx-auto mb-1 text-red-400"></i>
+              <div class="text-xs font-semibold text-red-300">Twilio</div>
+              <div class="text-[10px] text-slate-500">SIP / WebRTC</div>
+            </div>
+            <div class="w-0.5 h-6 bg-brand-500/50 flow-line"></div>
+            <div class="text-[10px] text-slate-600">音声ゲートウェイ</div>
+          </div>
+
+          <!-- Arrow line -->
+          <div class="flex flex-col items-center pt-6">
+            <div class="h-0.5 w-10 bg-brand-500/50 flow-line"></div>
+          </div>
+
+          <!-- Microservices stack -->
+          <div class="flex flex-col items-center gap-2 w-36">
+            <div class="w-36 bg-slate-800 border border-slate-600 rounded-xl p-3 space-y-2">
+              <div class="text-[10px] font-bold text-slate-400 text-center mb-2">マイクロサービス (AWS)</div>
+              <div class="flex items-center gap-2 bg-slate-700/60 rounded-lg px-2 py-1.5">
+                <i data-lucide="mic" class="w-3 h-3 text-brand-400 shrink-0"></i>
+                <span class="text-[10px] text-slate-300">音声キャプチャ</span>
+              </div>
+              <div class="flex items-center gap-2 bg-slate-700/60 rounded-lg px-2 py-1.5">
+                <i data-lucide="file-audio" class="w-3 h-3 text-violet-400 shrink-0"></i>
+                <span class="text-[10px] text-slate-300">STT (Whisper)</span>
+              </div>
+              <div class="flex items-center gap-2 bg-slate-700/60 rounded-lg px-2 py-1.5">
+                <i data-lucide="zap" class="w-3 h-3 text-amber-400 shrink-0"></i>
+                <span class="text-[10px] text-slate-300">オーケストレーター</span>
+              </div>
+            </div>
+            <div class="w-0.5 h-6 bg-brand-500/50 flow-line"></div>
+            <div class="text-[10px] text-slate-600">処理レイヤー</div>
+          </div>
+
+          <!-- Arrow line -->
+          <div class="flex flex-col items-center pt-12">
+            <div class="h-0.5 w-10 bg-brand-500/50 flow-line"></div>
+          </div>
+
+          <!-- AI Engines stack -->
+          <div class="flex flex-col items-center gap-2 w-36">
+            <div class="w-36 bg-slate-800 border border-slate-600 rounded-xl p-3 space-y-2">
+              <div class="text-[10px] font-bold text-slate-400 text-center mb-2">AIエンジン</div>
+              <div class="flex items-center gap-2 bg-emerald-950/50 border border-emerald-800/40 rounded-lg px-2 py-1.5">
+                <i data-lucide="brain" class="w-3 h-3 text-emerald-400 shrink-0"></i>
+                <span class="text-[10px] text-emerald-300">OpenAI GPT-4o</span>
+              </div>
+              <div class="flex items-center gap-2 bg-purple-950/50 border border-purple-800/40 rounded-lg px-2 py-1.5">
+                <i data-lucide="speaker" class="w-3 h-3 text-purple-400 shrink-0"></i>
+                <span class="text-[10px] text-purple-300">ElevenLabs TTS</span>
+              </div>
+            </div>
+            <div class="w-0.5 h-6 bg-brand-500/50 flow-line"></div>
+            <div class="text-[10px] text-slate-600">インテリジェンスレイヤー</div>
+          </div>
+
+          <!-- Arrow line -->
+          <div class="flex flex-col items-center pt-12">
+            <div class="h-0.5 w-10 bg-brand-500/50 flow-line"></div>
+          </div>
+
+          <!-- Storage -->
+          <div class="flex flex-col items-center gap-2 w-28">
+            <div class="arch-node w-28 text-center bg-amber-950/60 border border-amber-800/60 rounded-xl p-3">
+              <i data-lucide="cloud" class="w-6 h-6 mx-auto mb-1 text-amber-400"></i>
+              <div class="text-xs font-semibold text-amber-300">AWS S3</div>
+              <div class="text-[10px] text-slate-500">録音 + ログ</div>
+            </div>
+            <div class="w-0.5 h-6 bg-brand-500/50 flow-line"></div>
+            <div class="text-[10px] text-slate-600">コールドストレージ</div>
+          </div>
+        </div>
+
+        <!-- Feedback return path -->
+        <div class="mt-8 min-w-[680px] border-t border-slate-800 pt-5 flex items-center gap-2 text-xs text-slate-500">
+          <i data-lucide="corner-down-left" class="w-4 h-4 text-brand-400 shrink-0"></i>
+          <span>応答パス: ElevenLabs TTS</span>
+          <div class="flex-1 h-px border-t border-dashed border-brand-500/40"></div>
+          <span>音声ストリーム → Twilio → 候補者</span>
+          <i data-lucide="phone-outgoing" class="w-4 h-4 text-brand-400 shrink-0"></i>
+        </div>
+
+        <!-- Legend -->
+        <div class="mt-5 flex flex-wrap gap-4 text-xs text-slate-500 min-w-[680px]">
+          <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-red-800/60 border border-red-700/60"></span> 電話通信</div>
+          <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-slate-700"></span> AWSマイクロサービス</div>
+          <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-emerald-900/60 border border-emerald-700/60"></span> OpenAI</div>
+          <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-purple-900/60 border border-purple-700/60"></span> ElevenLabs</div>
+          <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-amber-900/60 border border-amber-700/60"></span> AWS S3</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- 4. ADMIN PANEL                                            -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <section id="admin">
+      <div class="flex items-center gap-2 mb-6">
+        <i data-lucide="table-2" class="w-5 h-5 text-brand-400"></i>
+        <h2 class="text-xl font-bold">管理パネル — 録音済み通話</h2>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <!-- Table toolbar -->
+        <div class="p-4 border-b border-slate-800 flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
+          <div class="flex items-center gap-2 bg-slate-800 rounded-xl px-3 py-2 w-full sm:w-72">
+            <i data-lucide="search" class="w-4 h-4 text-slate-500"></i>
+            <input id="admin-search" oninput="filterTable()" type="text" placeholder="候補者、IDで検索..."
+              class="bg-transparent text-sm text-slate-200 placeholder-slate-500 outline-none w-full" />
+          </div>
+          <div class="flex gap-2">
+            <select id="admin-filter" onchange="filterTable()"
+              class="bg-slate-800 border border-slate-700 text-sm text-slate-300 rounded-xl px-3 py-2 outline-none">
+              <option value="">全てのステータス</option>
+              <option value="completed">完了</option>
+              <option value="processing">処理中</option>
+              <option value="failed">失敗</option>
+            </select>
+            <button onclick="exportCSV()"
+              class="flex items-center gap-2 bg-brand-500/20 hover:bg-brand-500/30 text-brand-400 text-sm px-4 py-2 rounded-xl transition">
+              <i data-lucide="download-cloud" class="w-4 h-4"></i> CSVエクスポート
+            </button>
+          </div>
+        </div>
+
+        <!-- Table -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm min-w-[700px]">
+            <thead>
+              <tr class="text-xs text-slate-500 uppercase border-b border-slate-800">
+                <th class="text-left px-4 py-3">ID</th>
+                <th class="text-left px-4 py-3">候補者</th>
+                <th class="text-left px-4 py-3">日時</th>
+                <th class="text-left px-4 py-3">通話時間</th>
+                <th class="text-left px-4 py-3">ステータス</th>
+                <th class="text-left px-4 py-3">S3 URI</th>
+                <th class="text-left px-4 py-3">アクション</th>
+              </tr>
+            </thead>
+            <tbody id="admin-tbody" class="divide-y divide-slate-800/60">
+              <!-- Rows injected by JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pagination -->
+        <div class="p-4 border-t border-slate-800 flex items-center justify-between text-xs text-slate-500">
+          <span id="table-count">0 / 0 件表示</span>
+          <div class="flex gap-1">
+            <button onclick="changePage(-1)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 transition">← 前へ</button>
+            <span id="page-info" class="px-3 py-1.5">1ページ目</span>
+            <button onclick="changePage(1)"  class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 transition">次へ →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ── FOOTER ──────────────────────────────────────────────────── -->
+  <footer class="mt-16 border-t border-slate-800 px-6 py-6 text-center text-xs text-slate-600">
+    AIコールセンターデモ &nbsp;|&nbsp; Twilio · OpenAI · ElevenLabs · AWS &nbsp;|&nbsp; デモンストレーション目的のみ
+  </footer>
+
+  <!-- ── TOAST ─────────────────────────────────────────────────── -->
+  <div id="toast" class="fixed bottom-6 right-6 hidden animate-fade-in">
+    <div class="flex items-center gap-3 bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 shadow-xl text-sm text-slate-200">
+      <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+      <span id="toast-text"></span>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════ -->
+  <!--  JAVASCRIPT                                                    -->
+  <!-- ══════════════════════════════════════════════════════════════ -->
+  <script>
+  // ── Lucide init ──────────────────────────────────────────────────
+  lucide.createIcons();
+
+  // ── 1. KPI Counter animation ──────────────────────────────────────
+  function animateCount(id, target, suffix = '', duration = 1200) {
+    const el = document.getElementById(id);
+    const start = performance.now();
+    const update = (now) => {
+      const progress = Math.min((now - start) / duration, 1);
+      const ease = 1 - Math.pow(1 - progress, 3);
+      el.firstChild.textContent = Math.round(ease * target).toLocaleString('ja-JP');
+      if (progress < 1) requestAnimationFrame(update);
+      else el.firstChild.textContent = target.toLocaleString('ja-JP');
+    };
+    requestAnimationFrame(update);
+  }
+
+  // Set innerHTML first so firstChild works
+  document.getElementById('kpi-calls').innerHTML = '0';
+  document.getElementById('kpi-ai').innerHTML   = '0<span class="text-lg font-medium text-slate-400">%</span>';
+  document.getElementById('kpi-s3').innerHTML   = '0<span class="text-lg font-medium text-slate-400"> GB</span>';
+  document.getElementById('kpi-avg').innerHTML  = '0<span class="text-lg font-medium text-slate-400"> 分</span>';
+
+  setTimeout(() => {
+    animateCount('kpi-calls', 1847);
+    animateCount('kpi-ai',    94);
+    animateCount('kpi-s3',    128);
+    animateCount('kpi-avg',   7);
+  }, 300);
+
+  // ── Sparkline chart ───────────────────────────────────────────────
+  const sparkData = [145, 210, 178, 263, 195, 301, 248];
+  const sparkDays = ['月','火','水','木','金','土','日'];
+  const maxVal    = Math.max(...sparkData);
+  const container = document.getElementById('spark-chart');
+  sparkData.forEach((v, i) => {
+    const heightPct = (v / maxVal * 100).toFixed(1);
+    const bar = document.createElement('div');
+    bar.className = 'flex-1 flex flex-col items-center gap-1 justify-end';
+    bar.innerHTML = `
+      <span class="text-[10px] text-slate-500">${v}</span>
+      <div class="w-full rounded-t-md bg-brand-500/80 bar-animate transition-all"
+           style="min-height:4px; --bar-target:${heightPct}%; height:0"></div>
+      <span class="text-[10px] text-slate-600">${sparkDays[i]}</span>`;
+    container.appendChild(bar);
+  });
+  // Trigger animation
+  setTimeout(() => {
+    container.querySelectorAll('[style*="--bar-target"]').forEach(el => {
+      el.style.height = el.style.getPropertyValue('--bar-target') || '0%';
+    });
+  }, 150);
+
+  // ── 2. Live Call Simulator ────────────────────────────────────────
+  const STAGES = [
+    { label: 'Twilio 接続中...', color: 'bg-red-500 text-white status-glow', stage: 'stage-twilio',     glow: 'border-red-500' },
+    { label: 'AI 分析中 (OpenAI)...', color: 'bg-violet-500 text-white status-glow', stage: 'stage-openai',   glow: 'border-violet-500' },
+    { label: '音声応答生成中 (ElevenLabs)...', color: 'bg-purple-500 text-white status-glow', stage: 'stage-elevenlabs', glow: 'border-purple-500' },
+    { label: 'S3 録音保存中...', color: 'bg-amber-500 text-black status-glow', stage: 'stage-s3', glow: 'border-amber-500' },
+  ];
+
+  const CONVERSATION = [
+    { role: 'ai',     text: 'こんにちは！AIサポートセンターです。本日はどのようなご用件でしょうか？' },
+    { role: 'caller', text: '助けてください！台所の水道管が破裂して、水が止まりません！廊下が水浸しになっています！' },
+    { role: 'ai',     text: '大変な状況ですね。まず落ち着いてください。メインの止水栓は閉めましたか？玩関付近または屋外にあることが多いです。' },
+    { role: 'caller', text: '止水栓を試みましたが、栓が固くて回りません！しかも電気コンセントの近くまで水が来ていて、壁から火花が出ています！' },
+    { role: 'ai',     text: '漏電の危険があります。すぐにブレーカーを落としてください。分電盤は通常廈下または洗面所にあります。' },
+    { role: 'caller', text: 'ブレーカーも水が近すぎて近づけません！本当に危险な状態です！コンセントからも烟と臭いがします！' },
+    { role: 'ai',     text: '状況を確認しました。この案件は緊急対応レベルに達しており、AIの対応範囲を超えています。ただちに担当スタッフへ転送いたします。少しお待ちください。' },
+    { role: 'transfer', text: 'システム剄定: AI対応不可 — 緊急担当者へ祟連転送中...' },
+    { role: 'human',  text: 'お待たせしました。緊急対応担当の山田です。水道と電気の同時トラブルですね。大至急出動いたします。現在のご住所をお聞かせください。' },
+    { role: 'caller', text: '東京都港区赤琪3‑5‑7です。早く来てください！' },
+    { role: 'human',  text: 'ご住所確認しました。今すぐ緊急チームを派遣します。到着まで約１５分です。その間、濡れた場所には絶対に近づかないでください。通話を続けたまま待機してください。' },
+  ];
+
+  let isCallActive = false;
+  let timerInterval = null;
+  let timerSeconds  = 0;
+
+  function startInterview() {
+    if (isCallActive) return;
+    isCallActive = true;
+
+    const btn       = document.getElementById('btn-start');
+    const btnLabel  = document.getElementById('btn-label');
+    const statusEl  = document.getElementById('call-status');
+    const log       = document.getElementById('transcript-log');
+    const pulse     = document.getElementById('pulse-ring');
+    const transcriptStatus = document.getElementById('transcript-status');
+    const typing    = document.getElementById('typing-indicator');
+
+    // Clear transcript
+    log.innerHTML = '';
+    transcriptStatus.textContent = 'ライブ';
+    transcriptStatus.className = 'ml-auto text-xs text-emerald-400 font-medium animate-pulse';
+
+    // Disable button
+    btn.disabled = true;
+    btn.classList.replace('bg-brand-500', 'bg-slate-700');
+    btnLabel.textContent = '通話中...';
+    pulse.classList.remove('hidden');
+    document.getElementById('audio-wave').classList.remove('hidden');
+
+    // Timer
+    timerSeconds = 0;
+    updateTimer();
+    timerInterval = setInterval(() => { timerSeconds++; updateTimer(); }, 1000);
+
+    // Reset stage pipeline
+    ['stage-twilio','stage-openai','stage-elevenlabs','stage-s3','stage-human'].forEach(id => {
+      const el = document.getElementById(id);
+      el.className = 'px-2 py-1 rounded bg-slate-800 text-slate-500 transition-all duration-300';
+    });
+
+    // Run stage sequence then conversation
+    runStages(0);
+  }
+
+  function runStages(idx) {
+    if (idx >= STAGES.length) {
+      runConversation(0);
+      return;
+    }
+    const s = STAGES[idx];
+    setStatus(s.label, s.color);
+    activateStage(s.stage);
+    setTimeout(() => runStages(idx + 1), 1200);
+  }
+
+  function runConversation(idx) {
+    if (idx >= CONVERSATION.length) {
+      endCall();
+      return;
+    }
+    const msg = CONVERSATION[idx];
+    const delay = idx === 0 ? 200 : 1800;
+
+    if (msg.role === 'transfer') {
+      // Show transfer notification, activate human stage, then continue
+      setTimeout(() => {
+        appendMessage('transfer', msg.text);
+        setStatus('担当者へ転送中...', 'bg-orange-500 text-white status-glow');
+        activateStage('stage-human');
+        // After a brief pause, show "human connected" banner
+        setTimeout(() => {
+          appendHumanConnectedCard();
+          setStatus('担当者対応中', 'bg-emerald-500 text-white status-glow');
+          setTimeout(() => runConversation(idx + 1), 800);
+        }, 2200);
+      }, delay);
+    } else if (msg.role === 'ai') {
+      const typing = document.getElementById('typing-indicator');
+      typing.classList.remove('hidden');
+      setTimeout(() => {
+        typing.classList.add('hidden');
+        appendMessage(msg.role, msg.text);
+        speakText(msg.text, 'ai');
+        setTimeout(() => runConversation(idx + 1), estimateSpeechDuration(msg.text) + 400);
+      }, 900);
+    } else if (msg.role === 'human') {
+      const typing = document.getElementById('typing-indicator');
+      typing.classList.remove('hidden');
+      document.getElementById('typing-indicator').lastChild.textContent = ' 担当者が応答中...';
+      setTimeout(() => {
+        typing.classList.add('hidden');
+        appendMessage(msg.role, msg.text);
+        speakText(msg.text, 'human');
+        setTimeout(() => runConversation(idx + 1), estimateSpeechDuration(msg.text) + 400);
+      }, 900);
+    } else {
+      setTimeout(() => {
+        appendMessage(msg.role, msg.text);
+        speakText(msg.text, 'caller');
+        setTimeout(() => runConversation(idx + 1), estimateSpeechDuration(msg.text) + 600);
+      }, delay);
+    }
+  }
+
+  function appendMessage(role, text) {
+    const log = document.getElementById('transcript-log');
+
+    // Transfer system notification card
+    if (role === 'transfer') {
+      const div = document.createElement('div');
+      div.className = 'animate-fade-in my-2';
+      div.innerHTML = `
+        <div class="flex items-center gap-2 bg-orange-950/60 border border-orange-700/60 rounded-xl px-3 py-2.5 text-xs text-orange-300">
+          <i data-lucide="alert-triangle" class="w-4 h-4 text-orange-400 shrink-0"></i>
+          <span class="font-semibold">【システム判定】</span>
+          <span>${text}</span>
+        </div>`;
+      log.appendChild(div);
+      lucide.createIcons({ nodes: [div] });
+      log.scrollTop = log.scrollHeight;
+      return;
+    }
+
+    const isAI     = role === 'ai';
+    const isHuman  = role === 'human';
+    const isCaller = role === 'caller';
+    const alignRight = isCaller;
+
+    let avatarClass, avatarLabel, nameLabel, bubbleClass;
+    if (isAI) {
+      avatarClass  = 'bg-gradient-to-br from-brand-500 to-violet-600 text-white';
+      avatarLabel  = 'AI';
+      nameLabel    = 'AIオペレーター';
+      bubbleClass  = 'bg-slate-800 text-slate-200 rounded-tl-sm';
+    } else if (isHuman) {
+      avatarClass  = 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white';
+      avatarLabel  = '人';
+      nameLabel    = '担当者 (山田)';
+      bubbleClass  = 'bg-emerald-900/50 border border-emerald-700/50 text-emerald-100 rounded-tl-sm';
+    } else {
+      avatarClass  = 'bg-slate-700 text-slate-300';
+      avatarLabel  = 'C';
+      nameLabel    = 'お客様';
+      bubbleClass  = 'bg-brand-500/20 text-white rounded-tr-sm';
+    }
+
+    const div = document.createElement('div');
+    div.className = `flex gap-3 animate-fade-in ${alignRight ? 'flex-row-reverse' : ''}`;
+    div.innerHTML = `
+      <div class="w-8 h-8 rounded-full shrink-0 flex items-center justify-center text-xs font-bold ${avatarClass}">
+        ${avatarLabel}
+      </div>
+      <div class="max-w-[78%]">
+        <div class="text-[10px] mb-1 ${alignRight ? 'text-slate-400 text-right' : isHuman ? 'text-emerald-400' : 'text-brand-400'}">
+          ${nameLabel}
+        </div>
+        <div class="px-3 py-2 rounded-2xl text-sm leading-relaxed ${bubbleClass}">
+          ${text}
+        </div>
+      </div>`;
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function appendHumanConnectedCard() {
+    const log = document.getElementById('transcript-log');
+    const div = document.createElement('div');
+    div.className = 'animate-fade-in my-2';
+    div.innerHTML = `
+      <div class="flex items-center gap-2 bg-emerald-950/60 border border-emerald-700/60 rounded-xl px-3 py-2.5 text-xs text-emerald-300">
+        <i data-lucide="user-check" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+        <span class="font-semibold">担当者が接続しました</span>
+        <span class="text-emerald-500">— 山田 (緊急対応チーム)</span>
+      </div>`;
+    log.appendChild(div);
+    lucide.createIcons({ nodes: [div] });
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function endCall() {
+    clearInterval(timerInterval);
+    isCallActive = false;
+    stopSpeech();
+    setStatus('通話終了 — 担当者対応完了', 'bg-emerald-500/20 text-emerald-400');
+    document.getElementById('pulse-ring').classList.add('hidden');
+    document.getElementById('audio-wave').classList.add('hidden');
+
+    const btn      = document.getElementById('btn-start');
+    const btnLabel = document.getElementById('btn-label');
+    btn.disabled = false;
+    btn.classList.replace('bg-slate-700', 'bg-brand-500');
+    btnLabel.textContent = '新しい通話を開始';
+
+    const tStatus = document.getElementById('transcript-status');
+    tStatus.textContent = '対応完了';
+    tStatus.className   = 'ml-auto text-xs text-emerald-400 font-medium';
+
+    // Add new row to admin table
+    addCallRecord();
+    showToast('緊急担当者への転送が完了し、録音をS3に保存しました！');
+  }
+
+  function setStatus(text, colorClasses) {
+    const el = document.getElementById('call-status');
+    el.textContent  = text;
+    el.className    = `px-3 py-1 rounded-full text-xs font-medium mb-5 transition-all duration-300 ${colorClasses}`;
+  }
+
+  function activateStage(stageId) {
+    const stageColors = {
+      'stage-twilio':     'bg-red-900/60 text-red-300 border border-red-700',
+      'stage-openai':     'bg-violet-900/60 text-violet-300 border border-violet-700',
+      'stage-elevenlabs': 'bg-purple-900/60 text-purple-300 border border-purple-700',
+      'stage-s3':         'bg-amber-900/60 text-amber-300 border border-amber-700',
+      'stage-human':      'bg-emerald-900/60 text-emerald-300 border border-emerald-700',
+    };
+    const el = document.getElementById(stageId);
+    el.className = `px-2 py-1 rounded transition-all duration-300 ${stageColors[stageId]}`;
+  }
+
+  function updateTimer() {
+    const m = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
+    const s = String(timerSeconds % 60).padStart(2, '0');
+    document.getElementById('call-timer').textContent = `${m}:${s}`;
+    document.getElementById('call-timer').className   = timerSeconds > 0
+      ? 'text-2xl font-mono text-brand-400 mb-6'
+      : 'text-2xl font-mono text-slate-500 mb-6';
+  }
+
+  // ── Web Speech API (voice audio) ─────────────────────────────────
+  let isMuted = false;
+  let currentUtterance = null;
+
+  function speakText(text, role) {
+    if (isMuted || !window.speechSynthesis) return;
+    stopSpeech();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang  = 'ja-JP';
+    utter.rate  = 1.0;
+    utter.pitch = role === 'ai' ? 1.2 : role === 'human' ? 1.0 : 0.9;
+    utter.volume = 1.0;
+    // Prefer a Japanese voice if available
+    const voices = window.speechSynthesis.getVoices();
+    const jpVoice = voices.find(v => v.lang === 'ja-JP' || v.lang.startsWith('ja'));
+    if (jpVoice) utter.voice = jpVoice;
+    currentUtterance = utter;
+    window.speechSynthesis.speak(utter);
+  }
+
+  function stopSpeech() {
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    currentUtterance = null;
+  }
+
+  function estimateSpeechDuration(text) {
+    // ~4 characters per second for Japanese speech at rate 1.0
+    return Math.max(1500, (text.length / 4) * 1000);
+  }
+
+  function toggleMute() {
+    isMuted = !isMuted;
+    const btn = document.getElementById('btn-mute');
+    if (isMuted) {
+      stopSpeech();
+      btn.classList.add('bg-red-900/50', 'border', 'border-red-700');
+      btn.title = 'ミュート解除';
+    } else {
+      btn.classList.remove('bg-red-900/50', 'border', 'border-red-700');
+      btn.title = 'ミュート';
+    }
+  }
+
+  // Load voices asynchronously (required in some browsers)
+  if (window.speechSynthesis) {
+    window.speechSynthesis.onvoiceschanged = () => { window.speechSynthesis.getVoices(); };
+  }
+
+  // ── 3. Admin Panel ────────────────────────────────────────────────
+  const NAMES   = ['田中太郎','山田花子','鈴木一郎','伊藤美咲','渡辺健太',
+                   '小林由美','中村雅人','加藤沙織','吉田浩二','山本奈々'];
+  const STATUS  = ['completed','completed','processing','completed','failed',
+                   'completed','completed','processing','completed','completed'];
+  const DURATIONS = ['4:23','7:11','2:05','8:44','1:12','6:30','5:55','3:21','9:02','4:47'];
+
+  let allRows = [];
+  let currentPage = 1;
+  const rowsPerPage = 7;
+
+  function generateRows() {
+    allRows = NAMES.map((name, i) => ({
+      id:       `CC-${2025 + i}-${String(i+1).padStart(3,'0')}`,
+      name:     name,
+      time:     `2026/04/${String(17 - i).padStart(2,'0')} ${String(9 + i % 8).padStart(2,'0')}:${String(i * 7 % 60).padStart(2,'0')}`,
+      duration: DURATIONS[i],
+      status:   STATUS[i],
+      s3:       `s3://callcenter-bucket/${2025 + i}/call-${String(i+1).padStart(3,'0')}.mp3`,
+    }));
+  }
+
+  function addCallRecord() {
+    const now = new Date();
+    const pad = n => String(n).padStart(2,'0');
+    const timeStr = `${now.getFullYear()}/${pad(now.getMonth()+1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    const newId = `CC-${now.getFullYear()}-${String(allRows.length + 1).padStart(3,'0')}`;
+    const m = String(Math.floor(timerSeconds / 60)).padStart(2,'0');
+    const s = String(timerSeconds % 60).padStart(2,'0');
+    allRows.unshift({
+      id:       newId,
+      name:     'デモ候補者',
+      time:     timeStr,
+      duration: `${m}:${s}`,
+      status:   'completed',
+      s3:       `s3://callcenter-bucket/new/${newId}.mp3`,
+    });
+    renderTable();
+  }
+
+  function renderTable() {
+    const search = document.getElementById('admin-search').value.toLowerCase();
+    const filter = document.getElementById('admin-filter').value;
+    const filtered = allRows.filter(r =>
+      (r.name.toLowerCase().includes(search) || r.id.toLowerCase().includes(search)) &&
+      (!filter || r.status === filter)
+    );
+    const total    = filtered.length;
+    const start    = (currentPage - 1) * rowsPerPage;
+    const pageRows = filtered.slice(start, start + rowsPerPage);
+    const tbody    = document.getElementById('admin-tbody');
+    tbody.innerHTML = '';
+
+    if (pageRows.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" class="text-center py-10 text-slate-600 text-sm">データなし</td></tr>`;
+    } else {
+      pageRows.forEach(r => {
+        const statusCls = {
+          completed:  'bg-emerald-500/15 text-emerald-400',
+          processing: 'bg-amber-500/15 text-amber-400',
+          failed:     'bg-red-500/15 text-red-400',
+        }[r.status] || 'bg-slate-700 text-slate-400';
+
+        const statusLabel = { completed:'完了', processing:'処理中', failed:'失敗' }[r.status] || r.status;
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-800/50 transition-colors animate-fade-in';
+        tr.innerHTML = `
+          <td class="px-4 py-3 font-mono text-xs text-brand-400">${r.id}</td>
+          <td class="px-4 py-3 font-medium">${r.name}</td>
+          <td class="px-4 py-3 text-slate-400 text-xs">${r.time}</td>
+          <td class="px-4 py-3 text-slate-300">${r.duration}</td>
+          <td class="px-4 py-3">
+            <span class="px-2 py-1 rounded-full text-xs font-medium ${statusCls}">${statusLabel}</span>
+          </td>
+          <td class="px-4 py-3 text-xs text-slate-500 font-mono max-w-[160px] truncate" title="${r.s3}">${r.s3}</td>
+          <td class="px-4 py-3">
+            <div class="flex gap-2">
+              <button onclick="playRecording('${r.id}')"
+                class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-brand-500/20 hover:bg-brand-500/30 text-brand-400 text-xs transition">
+                <i data-lucide="play" class="w-3 h-3"></i> 再生
+              </button>
+              <button onclick="downloadRecording('${r.id}')"
+                class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-300 text-xs transition">
+                <i data-lucide="download" class="w-3 h-3"></i> ダウンロード
+              </button>
+            </div>
+          </td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    lucide.createIcons();
+    document.getElementById('page-info').textContent    = `${currentPage}ページ目`;
+    document.getElementById('table-count').textContent  = `${pageRows.length} / ${total} 件表示`;
+  }
+
+  function filterTable() { currentPage = 1; renderTable(); }
+
+  function changePage(delta) {
+    const search   = document.getElementById('admin-search').value.toLowerCase();
+    const filter   = document.getElementById('admin-filter').value;
+    const filtered = allRows.filter(r =>
+      (r.name.toLowerCase().includes(search) || r.id.toLowerCase().includes(search)) &&
+      (!filter || r.status === filter)
+    );
+    const maxPage  = Math.ceil(filtered.length / rowsPerPage) || 1;
+    currentPage = Math.max(1, Math.min(currentPage + delta, maxPage));
+    renderTable();
+  }
+
+  function playRecording(id) {
+    showToast(`▶ 録音 ${id} を再生中（デモ）`);
+  }
+
+  function downloadRecording(id) {
+    showToast(`⬇ S3から ${id}.mp3 をダウンロード中（デモ）`);
+  }
+
+  function exportCSV() {
+    const headers = ['ID','候補者','日時','通話時間','ステータス','S3 URI'];
+    const rows    = allRows.map(r => [r.id, r.name, r.time, r.duration, r.status, r.s3]);
+    const csv     = [headers, ...rows].map(r => r.map(c => `"${c}"`).join(',')).join('\n');
+    const blob    = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url     = URL.createObjectURL(blob);
+    const a       = document.createElement('a');
+    a.href = url; a.download = 'call_records.csv'; a.click();
+    URL.revokeObjectURL(url);
+    showToast('CSVが正常にエクスポートされました！');
+  }
+
+  // ── Toast ─────────────────────────────────────────────────────────
+  let toastTimeout;
+  function showToast(text) {
+    const toast = document.getElementById('toast');
+    document.getElementById('toast-text').textContent = text;
+    toast.classList.remove('hidden');
+    lucide.createIcons();
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => toast.classList.add('hidden'), 3000);
+  }
+
+  // ── Init ──────────────────────────────────────────────────────────
+  generateRows();
+  renderTable();
+  lucide.createIcons();
+  </script>
+</body>
+</html>
